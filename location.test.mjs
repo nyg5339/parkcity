@@ -156,4 +156,7 @@ test('one GPS tap routes Snow Dancer from Saddleback, including an already open 
  assert.doesNotMatch(panel.innerHTML,/Ride /)
  panel.onclick({target:{closest:()=>({dataset:{origin:'canyons'}})}})
  assert.match(panel.innerHTML,/Ride Red Pine Gondola/)
+ panel.onclick({target:{closest:()=>({dataset:{origin:'red'},textContent:'Saddleback Express base'})}})
+ assert.match(panel.innerHTML,/Saddleback Express base.*Ride Saddleback Express.*Ski Snow Dancer/)
+ assert.doesNotMatch(panel.innerHTML,/Red Pine/)
 })

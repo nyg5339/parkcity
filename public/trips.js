@@ -7,7 +7,7 @@ const Trips=(()=>{
   const start=places[event.target.textContent]
   if(start){
    L.DomEvent.stop(event)
-   origin=start
+   originLabel=null;origin=start
    if(goal){option=0;plan()}else hint()
   }
  })
@@ -20,7 +20,7 @@ const Trips=(()=>{
  overlay.id='itinerary'
  svg.appendChild(overlay)
  const stops=L.layerGroup().addTo(map)
- let origin=null,goal=null,choices=[],option=0,home=null
+ let origin=null,originLabel=null,goal=null,choices=[],option=0,home=null
  const startName=key=>stations[key]||key
 
  const exitKey=item=>{
@@ -74,7 +74,7 @@ const Trips=(()=>{
   return [Skier.usingGPS(),loc?.station,loc?.start,loc?.run?.name,!!loc?.direction,!!loc].join('|')
  }
  function useGPS(){
-  origin=null
+  originLabel=null;origin=null
   if(goal){option=0;plan()}else render()
  }
  function locationChanged(){
@@ -118,7 +118,7 @@ const Trips=(()=>{
   const fallback=edges.filter(e=>!e.lift&&e.name===goal.name&&!e.part).map(e=>stations[e.from]).filter(Boolean)[0]
   const destination=esc(goal.name)+(trail?'':' base')
   const row='<div class="trip-title">'+(trail?shape(goal.difficulty):chair)+'<strong>'+destination+'</strong>'+badge(goal.status)+'<button data-action="close" aria-label="Close route">'+icons.x+'</button></div>'
-  const startLabel=gpsMode()?('GPS / '+(Skier.current?.run?.name||Skier.current?.station||startName(start)||'Choose a start')):startName(start)
+  const startLabel=gpsMode()?('GPS / '+(Skier.current?.run?.name||Skier.current?.station||startName(start)||'Choose a start')):originLabel||startName(start)
   const from='<button class="from" data-action="from">From <b>'+esc(startLabel)+'</b>'+icons['chevron-down']+'</button>'
   let body=''
   if(goal.status!=='Open')body='<p>This '+(trail?'run':'lift')+' is '+label(goal.status).toLowerCase()+'. No route suggested.</p>'
@@ -148,7 +148,7 @@ const Trips=(()=>{
   if(trail&&routes.areas[goal.name])body+='<small>Approximate area only</small>'
   if(!path&&goal.status==='Open'&&trail)body+=grooming(goal)
   if(!position(goal))body+='<small>Location unavailable on this map.</small>'
-  const next=start&&end&&!(gpsMode()&&trail&&end===start)&&goal.status==='Open'&&(!trail||path)?'<button class="next" data-start="'+end+'">'+(trail?'Start at '+esc(startName(end)):'Start at top of '+esc(short(goal.name)))+' →</button>':''
+  const next=start&&end&&!(trail&&end===start)&&goal.status==='Open'&&(!trail||path)?'<button class="next" data-start="'+end+'">'+(trail?'Start at '+esc(startName(end)):'Start at top of '+esc(short(goal.name)))+' →</button>':''
   const previousScroll=fit?0:panel.scrollTop
   panel.innerHTML=row+from+body+next+'<small class="caution"></small>'
   warning()
@@ -188,13 +188,13 @@ const Trips=(()=>{
   else if(d.action==='back')plan()
   else if('option' in d){option=+d.option;present()}
   else if(d.origin==='gps'){Skier.start();if(Skier.enabled())useGPS()}
-  else if('origin'in d){origin=d.origin||null;if(!origin)Skier.stop();option=0;plan()}
-  else if(d.start){origin=d.start;clear();hint()}
+  else if('origin'in d){origin=d.origin||null;originLabel=origin?btn.textContent:null;if(!origin)Skier.stop();option=0;plan()}
+  else if(d.start){originLabel=null;origin=d.start;clear();hint()}
  }
  function hint(){
   if(!origin||goal)return
-  $('key').innerHTML='<button class="origin-note" title="Clear start">From '+esc(startName(origin))+' / Tap a destination '+icons.x+'</button>'
-  $('key').querySelector('button').onclick=()=>{origin=null;render()}
+  $('key').innerHTML='<button class="origin-note" title="Clear start">From '+esc(originLabel||startName(origin))+' / Tap a destination '+icons.x+'</button>'
+  $('key').querySelector('button').onclick=()=>{originLabel=null;origin=null;render()}
  }
  function geometry(e){
   const pts=e.lift?routes.lifts[e.line]:routes.paths[e.name]
@@ -249,13 +249,14 @@ const Trips=(()=>{
  window.addEventListener('offline',warning)
  map.on('click',()=>{if(goal)clear()})
  function snapshot(){
-  return {origin,home,path:pathId(choices[option]),scroll:panel.scrollTop,
+  return {origin,originLabel,home,path:pathId(choices[option]),scroll:panel.scrollTop,
    picker:panel.querySelector('input')?.value,
    destination:goal&&{name:goal.name,kind:goal.difficulty?'trails':'lifts'}}
  }
  function restore(saved){
   if(!saved)return
   origin=Object.hasOwn(stations,saved.origin)?saved.origin:null
+  originLabel=origin&&typeof saved.originLabel==='string'?saved.originLabel:null
   const dest=saved.destination
   const item=dest&&['lifts','trails'].includes(dest.kind)&&data[dest.kind].find(t=>t.name===dest.name)
   if(!item){hint();return}
