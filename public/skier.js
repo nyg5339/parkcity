@@ -1,6 +1,6 @@
 const Skier=(()=>{
  const button=$('gps'),bubble=$('skier'),note=$('gps-note')
- let recenter=false,requestId=0,restorePending=true
+ let centered=false,recenter=false,requestId=0,restorePending=true
  const preference='park-city-gps-mode'
  function remember(mode){
   try{
@@ -14,7 +14,7 @@ const Skier=(()=>{
   let mode
   try{mode=sessionStorage.getItem(preference)}catch{return}
   if(mode==='watch')start()
-  else if(mode==='center')button.onclick()
+  else if(mode==='center'){centered=true;Trips.locationChanged();button.onclick()}
  }
  let watch=null,location=null,project,expiry,messageTimer,waiting,renewal
  const enabled=()=>watch!==null
@@ -56,7 +56,7 @@ const Skier=(()=>{
   const {direction,accuracy,run,start}=location
   if(direction)return 'Outside the ski area. About '+Math.max(1,Math.round(direction.km))+' km '+direction.compass+' of Park City Mountain. Choose a route start.'
   const prefix='Estimated position. GPS ±'+Math.round(accuracy)+' m. '
-  return prefix+(start?'Near '+(run?.name||Planner.stations[start])+'. Check your starting point.':'Check your position on the mountain.')
+  return prefix+(start?'Near '+(run?.name||location.station||Planner.stations[start])+'. Check your starting point.':'Check your position on the mountain.')
  }
  function notify(){
   bubble.hidden=!location
@@ -75,6 +75,7 @@ const Skier=(()=>{
   notify()
  }
  function stop(){
+  centered=false
   remember(null)
   suspend()
  }
@@ -168,7 +169,7 @@ const Skier=(()=>{
   button.disabled=value
   button.setAttribute('aria-busy',String(value))
  }
- // A map tap requests a single fix. It never replaces a chosen route origin.
+ // Use one fix for automatic routing. Explicit route origins still take priority.
  button.onclick=()=>{
   if(!navigator.geolocation||!window.isSecureContext){say('Location needs a secure browser with GPS access.');return}
   if(!routes){say('The map is still loading. Try again shortly.');return}
@@ -195,6 +196,7 @@ const Skier=(()=>{
     }
     if(enabled())found(fix)
     else{
+     centered=true
      remember('center')
      location=next
      clearTimeout(expiry)
@@ -215,7 +217,7 @@ const Skier=(()=>{
  window.addEventListener('pagehide',()=>{restorePending=true;suspend()})
  window.addEventListener('pageshow',e=>{if(e.persisted)restore()})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&enabled()&&!location){stop();start(false)}})
- return {enabled,start,stop,restore,get current(){return location}}
+ return {enabled,start,stop,restore,usingGPS:()=>enabled()||centered,get current(){return location}}
 })()
 
 startMap()

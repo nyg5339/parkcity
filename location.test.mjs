@@ -120,3 +120,40 @@ for(const mode of ['center','watch']){
   assert.deepEqual(ui.views,[])
  })
 }
+
+test('one GPS tap routes Snow Dancer from Saddleback, including an already open route',()=>{
+ const ui=simulatedMap(true)
+ const goal={name:'Snow Dancer',difficulty:'Blue',status:'Open'}
+ const data={trails:[goal],lifts:Object.keys(planner.lifts).map(name=>({name,status:'Open'}))}
+ const panel={setAttribute(){},querySelector(){return null}}
+ const layer={clearLayers(){},addTo(){return this}}
+ const context={
+  Planner:planner,Skier:ui.skier,svg:{addEventListener(){},appendChild(){}},
+  document:{createElement:()=>panel,createElementNS:()=>({}),body:{append(){},classList:{add(){}}},addEventListener(){}},
+  L:{layerGroup:()=>layer},map:{on(){},getCenter(){},getZoom(){},stop(){},fitBounds(){}},
+  window:{addEventListener(){}},mobile:{matches:false},group:layer,selected:null,
+  goal,data,routes,filters:{trails:{}},renderList(){},shape(){},badge(){},icons:{},esc:String,
+  chair:'',colors:{},navigator:{onLine:false},innerHeight:800,coord:x=>x
+ }
+ // Stub only the Leaflet drawing pass. Exercise the real origin selection and step list.
+ const src=readFileSync(new URL('./public/trips.js',import.meta.url),'utf8').replace('function paint(fit){','function paint(fit){return;')
+ vm.runInNewContext(src+';Trips.focus(goal)',context)
+ assert.match(panel.innerHTML,/Ride Red Pine Gondola/)
+ const at=(point)=>{
+  ui.tap()
+  ui.send(-111.55+point[0]/84590,40.65+point[1]/111050)
+  vm.runInNewContext('Trips.locationChanged()',context)
+ }
+ const cable=geo.cables[planner.lifts['Saddleback Express'][0]]
+ at(cable[0])
+ for(const action of ['Trips.locationChanged()','Trips.focus(goal)']){
+  vm.runInNewContext(action,context)
+  assert.match(panel.innerHTML,/Saddleback Express base.*Ride Saddleback Express.*Ski Snow Dancer/)
+  assert.doesNotMatch(panel.innerHTML,/Red Pine|Canyons Village/)
+ }
+ at(cable.at(-1))
+ assert.match(panel.innerHTML,/Ski Snow Dancer/)
+ assert.doesNotMatch(panel.innerHTML,/Ride /)
+ panel.onclick({target:{closest:()=>({dataset:{origin:'canyons'}})}})
+ assert.match(panel.innerHTML,/Ride Red Pine Gondola/)
+})

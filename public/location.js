@@ -24,12 +24,12 @@ const SkiLocation=(()=>{
  function create(geo,planner,routes){
   const stations=[],tracks=[]
   geo.cables.forEach((line,index)=>{
-   const spec=Object.values(planner.lifts).find(l=>l[0]===index)
+   const [name,spec]=Object.entries(planner.lifts).find(([,l])=>l[0]===index)||[]
    if(!spec)return
    const [,base,top,reverse]=spec
    const path=routes.lifts[index]
    const a=path[0],b=path.at(-1).slice(-2)
-   stations.push({key:base,point:line[0],xy:reverse?b:a},{key:top,point:line.at(-1),xy:reverse?a:b})
+   stations.push({key:base,label:name+' base',point:line[0],xy:reverse?b:a},{key:top,label:name+' top',point:line.at(-1),xy:reverse?a:b})
    tracks.push({line,path,reverse,lift:true})
   })
   for(const [name,line,exit]of geo.runs){
@@ -44,7 +44,7 @@ const SkiLocation=(()=>{
    const station=near[0],second=near.find(s=>s.key!==station.key)
    const precise=accuracy<=35
    const canStart=precise&&station.dist+accuracy<=75&&second.dist-station.dist>Math.max(8,accuracy)
-   if(station.dist<50||canStart)return {xy:station.xy,start:canStart?station.key:null,accuracy}
+   if(station.dist<50||canStart)return {xy:station.xy,station:canStart?station.label:null,start:canStart?station.key:null,accuracy}
    const sorted=tracks.map(t=>({...t,...nearest(q,t.line)})).sort((a,b)=>a.dist-b.dist)
    const closest=sorted[0]
    let unknown=Infinity

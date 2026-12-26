@@ -66,12 +66,12 @@ const Trips=(()=>{
   plan(!saved,saved?.path)
   renderList()
  }
- const gpsMode=()=>!origin&&Skier.enabled()
+ const gpsMode=()=>!origin&&Skier.usingGPS()
  const startKey=()=>gpsMode()?Skier.current?.start:origin||defaultOrigin(goal)
  let lastFixKey=''
  function fixKey(){
   const loc=Skier.current
-  return [Skier.enabled(),loc?.start,loc?.run?.name,!!loc?.direction,!!loc].join('|')
+  return [Skier.usingGPS(),loc?.station,loc?.start,loc?.run?.name,!!loc?.direction,!!loc].join('|')
  }
  function useGPS(){
   origin=null
@@ -118,12 +118,12 @@ const Trips=(()=>{
   const fallback=edges.filter(e=>!e.lift&&e.name===goal.name&&!e.part).map(e=>stations[e.from]).filter(Boolean)[0]
   const destination=esc(goal.name)+(trail?'':' base')
   const row='<div class="trip-title">'+(trail?shape(goal.difficulty):chair)+'<strong>'+destination+'</strong>'+badge(goal.status)+'<button data-action="close" aria-label="Close route">'+icons.x+'</button></div>'
-  const startLabel=gpsMode()?('GPS / '+(Skier.current?.run?.name||startName(start)||'Choose a start')):startName(start)
+  const startLabel=gpsMode()?('GPS / '+(Skier.current?.run?.name||Skier.current?.station||startName(start)||'Choose a start')):startName(start)
   const from='<button class="from" data-action="from">From <b>'+esc(startLabel)+'</b>'+icons['chevron-down']+'</button>'
   let body=''
   if(goal.status!=='Open')body='<p>This '+(trail?'run':'lift')+' is '+label(goal.status).toLowerCase()+'. No route suggested.</p>'
-  else if(!start)body='<p>'+(Skier.current?.direction?'Outside the resort.':Skier.current?'GPS cannot identify a reliable starting point here.':'Waiting for GPS.')+' Tap From to choose a starting point.</p>'
-  else if(!path)body='<p>No mapped open route from '+esc(startName(start))+'. '+(trail&&fallback?'Mapped access near '+esc(fallback)+'. ':'')+'Check the start or ask mountain staff.</p>'
+  else if(!start)body='<p>'+(Skier.current?.direction?'Outside the resort.':Skier.current?'GPS cannot identify a reliable starting point here.':Skier.enabled()?'Waiting for GPS.':'Tap the GPS arrow to update your position.')+' Tap From to choose a starting point.</p>'
+  else if(!path)body='<p>No mapped open route from '+esc(startLabel)+'. '+(trail&&fallback?'Mapped access near '+esc(fallback)+'. ':'')+'Check the start or ask mountain staff.</p>'
   else if(!path.length)body='<p>This lift loads at your starting area. Follow signs for '+esc(goal.name)+'.</p>'
   else{
    if(choices.length>1){
@@ -148,7 +148,7 @@ const Trips=(()=>{
   if(trail&&routes.areas[goal.name])body+='<small>Approximate area only</small>'
   if(!path&&goal.status==='Open'&&trail)body+=grooming(goal)
   if(!position(goal))body+='<small>Location unavailable on this map.</small>'
-  const next=start&&end&&goal.status==='Open'&&(!trail||path)?'<button class="next" data-start="'+end+'">'+(trail?'Start at '+esc(startName(end)):'Start at top of '+esc(short(goal.name)))+' →</button>':''
+  const next=start&&end&&!(gpsMode()&&trail&&end===start)&&goal.status==='Open'&&(!trail||path)?'<button class="next" data-start="'+end+'">'+(trail?'Start at '+esc(startName(end)):'Start at top of '+esc(short(goal.name)))+' →</button>':''
   const previousScroll=fit?0:panel.scrollTop
   panel.innerHTML=row+from+body+next+'<small class="caution"></small>'
   warning()
