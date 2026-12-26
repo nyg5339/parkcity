@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1254cb">
+<title>Park City | Live trail map</title>
+<link rel="manifest" href="/app.webmanifest"><link rel="icon" href="/192.png"><link rel="apple-touch-icon" href="/192.png">
+<link rel="stylesheet" href="/lib/leaflet.css"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="map" aria-label="Park City winter trail map"></main>
+<section id="panel">
+<header><img src="/192.png" width="40" height="40" alt=""><div><h1>Park City</h1><small>Winter trail map</small></div>
+<button id="fold" aria-label="Toggle mountain status" data-icon="chevron-down"></button>
+<span id="live">Loading</span><button id="refresh" title="Refresh now" aria-label="Refresh now" data-icon="refresh-cw"></button></header>
+<div id="summary">
+<button id="lifts"><span><i data-icon="cable-car"></i>Open lifts</span><strong>...</strong></button>
+<button id="trails"><span><i data-icon="mountain-snow"></i>Groomed trails</span><strong>...</strong></button>
+</div>
+<div id="drawer">
+<div class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="Search lifts" aria-label="Search by name or area"></div>
+<div id="filters"></div>
+<div id="coverage"></div><div id="list"></div>
+<footer><span id="time" aria-live="polite">Checking resort feed…</span><button id="info" aria-label="Map information" data-icon="info"></button></footer>
+</div>
+</section>
+<nav><button id="layers" data-icon="layers" title="Toggle lift markers" aria-label="Toggle lift markers" aria-pressed="false"></button><div><button id="plus" data-icon="plus" aria-label="Zoom in"></button><button id="minus" data-icon="minus" aria-label="Zoom out"></button></div><button id="fit" data-icon="maximize" title="Reset view" aria-label="Reset view"></button></nav>
+<div id="key"></div>
+<dialog><button id="close" aria-label="Close" data-icon="x"></button><h2>Park City</h2><p>Lift status and trail grooming refresh every five minutes. Tap refresh to check now. Times are Mountain Time.</p><p>This schematic traces the resort map and connects gaps under printed labels. Positions are approximate. Dots represent areas without a mapped line. Gray paths are outside your filters. Follow posted closures.</p><p><a href="https://www.parkcitymountain.com/-/aemasset/digital-experience-assets-library/destination-resorts/park-city/mountain-operations/winter-2026-2027/20261130_PC_winter-trail_map_001.pdf" target="_blank" rel="noopener">2026/27 map © Vail Resorts ↗</a></p><p><a href="https://www.parkcitymountain.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx?difficulty=green%2Cblue%2Cblack%2Cdoubleblack%2Cterrainpark" target="_blank" rel="noopener">Official mountain status ↗</a></p></dialog>
+<script src="/lib/leaflet.js"></script><script src="/icons.js"></script><script src="/terrain.js"></script><script src="/app.js"></script>
+</body></html>
