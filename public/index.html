@@ -6,6 +6,7 @@
 <title>Park City | Live trail map</title>
 <link rel="manifest" href="/app.webmanifest"><link rel="icon" href="/192.png"><link rel="apple-touch-icon" href="/192.png">
 <link rel="stylesheet" href="/lib/leaflet.css"><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/trips.css">
 </head>
 <body>
 <main id="map" aria-label="Park City winter trail map"></main>
@@ -26,6 +27,6 @@
 </section>
 <nav><button id="layers" data-icon="layers" title="Toggle lift markers" aria-label="Toggle lift markers" aria-pressed="false"></button><div><button id="plus" data-icon="plus" aria-label="Zoom in"></button><button id="minus" data-icon="minus" aria-label="Zoom out"></button></div><button id="fit" data-icon="maximize" title="Reset view" aria-label="Reset view"></button></nav>
 <div id="key"></div>
-<dialog><button id="close" aria-label="Close" data-icon="x"></button><h2>Park City</h2><p>Lift status and trail grooming refresh every five minutes. Tap refresh to check now. Times are Mountain Time.</p><p>This schematic traces the resort map and connects gaps under printed labels. Positions are approximate. Dots represent areas without a mapped line. Gray paths are outside your filters. Follow posted closures.</p><p><a href="https://www.parkcitymountain.com/-/aemasset/digital-experience-assets-library/destination-resorts/park-city/mountain-operations/winter-2026-2027/20261130_PC_winter-trail_map_001.pdf" target="_blank" rel="noopener">2026/27 map © Vail Resorts ↗</a></p><p><a href="https://www.parkcitymountain.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx?difficulty=green%2Cblue%2Cblack%2Cdoubleblack%2Cterrainpark" target="_blank" rel="noopener">Official mountain status ↗</a></p></dialog>
-<script src="/lib/leaflet.js"></script><script src="/icons.js"></script><script src="/terrain.js"></script><script src="/app.js"></script>
+<dialog><button id="close" aria-label="Close" data-icon="x"></button><h2>Park City</h2><p>Lift status and trail grooming refresh every five minutes. Tap refresh to check now. Times are Mountain Time.</p><p>Tap a run to see how to reach it, or a lift to reach its base. Tap a village name to set your start, or tap From to choose a lift terminal. Routes use selected mapped connections and may include runs outside your filters. No GPS location is inferred.</p><p>This schematic traces the resort map and connects gaps under printed labels. Positions are approximate. Dots represent areas without a mapped line. Gray paths are outside your filters. Follow posted closures.</p><p><a href="https://www.parkcitymountain.com/-/aemasset/digital-experience-assets-library/destination-resorts/park-city/mountain-operations/winter-2026-2027/20261130_PC_winter-trail_map_001.pdf" target="_blank" rel="noopener">2026/27 map © Vail Resorts ↗</a></p><p><a href="https://www.parkcitymountain.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx?difficulty=green%2Cblue%2Cblack%2Cdoubleblack%2Cterrainpark" target="_blank" rel="noopener">Official mountain status ↗</a></p></dialog>
+<script src="/lib/leaflet.js"></script><script src="/icons.js"></script><script src="/terrain.js"></script><script src="/planner.js"></script><script src="/app.js"></script><script src="/trips.js"></script>
 </body></html>

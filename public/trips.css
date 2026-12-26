@@ -1,0 +1,38 @@
+#trip{position:fixed;bottom:20px;left:calc(50% + 178px);transform:translateX(-50%);width:min(444px,100vw - 415px);max-height:45dvh;overflow:auto;background:white;border-radius:18px;box-shadow:var(--shadow);z-index:1002;padding:14px 17px;overscroll-behavior:contain}
+.routing #key{display:none}
+.routing #network,.routing #names{opacity:.23}
+.routing #names{pointer-events:none}
+#trip p{font-size:13px;line-height:1.45;margin:8px 0}
+.trip-title,#trip li,.alternatives{display:flex;align-items:center;gap:8px}
+.trip-title strong{font-size:16px;letter-spacing:-.4px;flex:1}
+.trip-title button{border-radius:50%;width:30px;height:30px;background:#f1f5fa}
+.from,.next,.origin-note{color:var(--blue);font-size:13px;min-height:31px}
+.from{justify-content:flex-start;width:100%;text-align:left}
+.from svg,.origin-note svg{width:14px}
+.from b{font-weight:600}
+#trip input{padding:11px;background:#f3f6fa;border-radius:10px;margin:9px 0}
+.origins button{width:100%;padding:11px 3px;justify-content:flex-start;font-size:14px;border-bottom:1px solid var(--line)}
+.alternatives{overflow:auto;gap:5px;padding:4px 0}
+.alternatives button{white-space:nowrap;border-radius:16px;border:1px solid #d6e2f2;font-size:11px;padding:7px 10px;font-weight:600}
+.alternatives button[aria-pressed=true]{background:#eaf3ff;color:#1254cb;border-color:#4785f0}
+#trip ol{margin:6px 0;padding:4px 0;border-block:1px solid var(--line)}
+#trip li{font-size:13px;min-height:33px;font-weight:570}
+#trip li b,.step-pin{display:grid;place-items:center;background:var(--tone);border-radius:50%;color:white;font:700 11px Inter,sans-serif;width:20px;height:20px;flex:none}
+#trip li small{margin-left:auto;font-size:11px;white-space:nowrap}
+#trip li svg,#trip .level{width:17px;text-align:center;flex:none}
+#trip .confirmed{color:#008458}
+#trip .caution{display:block;font-size:11px;margin-top:5px}
+#trip .old{color:#965100}
+.step-pin{width:25px;height:25px;border:2px solid white;box-shadow:0 1px 5px #25466460}
+#itinerary path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+@media(max-width:810px),(max-height:480px){
+.routing #panel{display:none}
+#trip{bottom:0;left:0;transform:none;width:100%;padding-bottom:calc(15px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;max-height:48dvh}
+#trip li{min-height:34px}
+#trip button{min-height:34px}
+}
+#names .place{pointer-events:auto}
+#names .place{cursor:pointer}
+#names .place:hover{fill:#1254cb}
+.origin-note{white-space:normal;line-height:1.3}
+.alternatives button{flex-shrink:0}

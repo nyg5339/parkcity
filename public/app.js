@@ -26,7 +26,7 @@ function reset(){
 reset()
 $('plus').onclick=()=>map.zoomIn()
 $('minus').onclick=()=>map.zoomOut()
-$('fit').onclick=()=>{map.closePopup();reset()}
+$('fit').onclick=()=>{Trips.clear(false);reset()}
 $('info').onclick=()=>document.querySelector('dialog').showModal()
 $('close').onclick=()=>document.querySelector('dialog').close()
 $('fold').onclick=()=>panel.classList.toggle('folded')
@@ -122,12 +122,12 @@ map.on('popupclose',()=>{
 function markers(){
  group.clearLayers()
  drawRoutes()
- if(!show||!data)return
+ if(!show||!data||selected)return
  const used=[]
  const size=map.getZoom()>1.7?36:30
  const lifts=mode==="lifts"?data.lifts.filter(matches):[...data.lifts]
  for(const lift of lifts.sort((a,b)=>statuses.indexOf(a.status)-statuses.indexOf(b.status))){
- const xy=points[lift.name]
+ const xy=Trips.station(lift.name)
  if(!xy)continue
  const pos=coord(xy),pt=map.latLngToLayerPoint(pos)
  if(used.some(p=>pt.distanceTo(p)<size+5))continue
@@ -139,28 +139,7 @@ function markers(){
 map.on('zoomend',markers)
 $('layers').onclick=()=>{show=!show;$('layers').setAttribute('aria-pressed',show);markers()}
 function locate(item){
- map.closePopup()
- selected=item
- if(mobile.matches)panel.classList.add('folded')
- const trail=!!item.difficulty
- const path=routes?.paths[item.name]
- const area=routes?.areas[item.name]
- const entry=activePaths.find(e=>e.item===item)
- if(trail&&!entry){
-  panel.classList.remove('folded')
-  map.closePopup()
-  $('time').textContent='No verified location for '+item.name
-  return
- }
- const center=trail?coord(path?[path[0],path.at(-1).slice(-2)].sort((a,b)=>a[1]-b[1])[0]:entry.samples[0]):coord(points[item.name]||[1080,520])
- const box=path?L.latLngBounds(path.map(p=>coord(p.slice(-2)))):null
- const zoom=box?Math.min(2.5,map.getBoundsZoom(box,false,mobile.matches?[75,425]:[480,325])):2.25
- map.setView(map.unproject(map.project(box?box.getCenter():center,zoom).subtract(mobile.matches?[0,16]:[175,-50]),zoom),zoom,{animate:false})
- drawRoutes()
- const detail=area?'Approximate area only':path?item.difficulty.replace('DoubleBlack','Double black'):'No mapped route'
- const html='<b>'+esc(item.name)+'</b>'+badge(item.status)+(trail?grooming(item)+'<small>'+detail+'</small>':'')+'<small>'+esc(item.area)+'</small>'
- L.popup({offset:[0,-12],autoPanPaddingTopLeft:mobile.matches?[10,10]:[390,15]}).setLatLng(center).setContent(html).openOn(map)
- renderList()
+ Trips.focus(item)
 }
 function matches(t){
  const f=filters[mode]
@@ -169,7 +148,7 @@ function matches(t){
 }
 function focusLifts(){
  if(!data||mode!=='lifts')return
- const visible=data.lifts.filter(matches).filter(l=>points[l.name]).map(l=>coord(points[l.name]))
+ const visible=data.lifts.filter(matches).filter(l=>Trips.station(l.name)).map(l=>coord(Trips.station(l.name)))
  if(visible.length)map.fitBounds(visible,{paddingTopLeft:mobile.matches?[35,55]:[425,60],paddingBottomRight:mobile.matches?[55,210]:[100,95],maxZoom:2,animate:false})
 }
 function renderList(){
@@ -210,7 +189,7 @@ function render(){
  const btn=document.createElement('button')
  btn.setAttribute('aria-pressed',filters[mode][key]===v)
  btn.innerHTML=!v?'All':key==='status'?dot(v)+label(v):key==='level'?shape(v)+({DoubleBlack:'Double',TerrainPark:'Park'}[v]||v):v
- btn.onclick=()=>{map.closePopup();selected=null;filters[mode][key]=v;$('list').scrollTop=0;render();focusLifts()}
+ btn.onclick=()=>{Trips.clear(false);filters[mode][key]=v;$('list').scrollTop=0;render();focusLifts()}
  group.append(btn)
  }
  box.append(group)
@@ -221,14 +200,14 @@ function render(){
  controls('level',Object.keys(difficulty))
  if(filters.trails.groom==='Not groomed')box.insertAdjacentHTML('beforeend','<small>Includes trails with no grooming reported.</small>')
  }
- renderList();markers()
+ renderList();markers();Trips.hint()
 }
 for(const k of ['lifts','trails'])$(k).onclick=()=>{
- map.closePopup();selected=null;mode=k;show=k==='lifts';$('layers').setAttribute('aria-pressed',show);reset();panel.classList.remove('folded');$('query').value='';$('list').scrollTop=0
+ Trips.clear(false);mode=k;show=k==='lifts';$('layers').setAttribute('aria-pressed',show);reset();panel.classList.remove('folded');$('query').value='';$('list').scrollTop=0
  filters[k]=k==='lifts'?{status:'Open'}:{status:'Open',groom:'Groomed',level:''}
  render();focusLifts()
 }
-$('query').oninput=()=>{map.closePopup();$('list').scrollTop=0;renderList();markers()}
+$('query').oninput=()=>{Trips.clear();$('list').scrollTop=0;renderList();markers()}
 function timestamp(failed){
  const stale=failed||!data||Date.now()-Date.parse(data.date)>900000
  $('live').className=stale?'':'Open'
@@ -275,7 +254,7 @@ async function refresh(manual=false){
   if(newer){
    data=next
    try{localStorage.setItem('status',JSON.stringify(data))}catch{}
-   if(selected){map.closePopup();selected=null}
+   if(selected)Trips.refresh()
    render()
   }
   retryDelay=15000
@@ -293,6 +272,7 @@ async function refresh(manual=false){
   delay=retryDelay
   retryDelay=Math.min(refreshPeriod,retryDelay*2)
  }finally{
+  Trips.warning()
   $('refresh').disabled=false
   refreshTimer=setTimeout(refresh,delay)
  }
@@ -305,6 +285,7 @@ function reconnect(){
  loadRoutes()
  refresh()
 }
+function startMap(){
 render()
 $('refresh').onclick=()=>{loadRoutes();refresh(true)}
 window.addEventListener('offline',()=>timestamp(true))
@@ -317,3 +298,4 @@ if('serviceWorker'in navigator){
  install()
 }
 reconnect()
+}
