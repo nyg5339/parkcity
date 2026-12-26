@@ -258,17 +258,21 @@ async function loadRoutes(){
  }finally{loadingRoutes=false}
  if(routes)render()
 }
-async function refresh(){
+let feedbackTimer
+async function refresh(manual=false){
  if($('refresh').disabled)return
  clearTimeout(refreshTimer)
+ clearTimeout(feedbackTimer)
+ if(manual)$('time').textContent='Checking resort report…'
  $('refresh').disabled=true
  let delay=refreshPeriod
  try{
-  const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(18000)})
+  const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(23000)})
   if(!r.ok)throw Error()
   const next=await r.json()
   if(!validReport(next))throw Error()
-  if(!data||Date.parse(next.date)>Date.parse(data.date)){
+  const newer=!data||Date.parse(next.date)>Date.parse(data.date)
+  if(newer){
    data=next
    try{localStorage.setItem('status',JSON.stringify(data))}catch{}
    if(selected){map.closePopup();selected=null}
@@ -276,8 +280,16 @@ async function refresh(){
   }
   retryDelay=15000
   timestamp(false)
+  if(manual){
+   $('time').textContent=newer?'New resort report loaded':'Checked just now. No newer report.'
+   feedbackTimer=setTimeout(()=>timestamp(!navigator.onLine),4500)
+  }
  }catch{
   timestamp(true)
+  if(navigator.onLine){
+   if(!data)$('live').textContent='Retrying'
+   $('time').textContent=(data?'Showing saved data. ':'Feed unavailable. ')+'Retry in '+retryDelay/1000+'s.'
+  }
   delay=retryDelay
   retryDelay=Math.min(refreshPeriod,retryDelay*2)
  }finally{
@@ -294,7 +306,7 @@ function reconnect(){
  refresh()
 }
 render()
-$('refresh').onclick=reconnect
+$('refresh').onclick=()=>{loadRoutes();refresh(true)}
 window.addEventListener('offline',()=>timestamp(true))
 window.addEventListener('online',reconnect)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconnect()})

@@ -1,6 +1,6 @@
 // Bump the version when changing any bundled asset. A failed installation
 // leaves the previous complete map available to existing users.
-const cacheName='park-city-v4'
+const cacheName='park-city-v5'
 const assets=['/', '/app.js','/style.css','/icons.js','/lib/leaflet.js','/lib/leaflet.css',
  '/lib/inter.woff2','/192.png','/512.png','/app.webmanifest','/terrain.js','/routes.json']
 
