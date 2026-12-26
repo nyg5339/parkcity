@@ -30,7 +30,7 @@ $('fit').onclick=()=>{Trips.clear(false);reset()}
 $('info').onclick=()=>document.querySelector('dialog').showModal()
 $('close').onclick=()=>document.querySelector('dialog').close()
 $('fold').onclick=()=>panel.classList.toggle('folded')
-mobile.onchange=()=>{panel.classList.toggle('folded',mobile.matches);reset()}
+mobile.onchange=()=>panel.classList.toggle('folded',mobile.matches)
 const points={
 'Bonanza Lift':[263,390],"McConkey's Lift":[275,180],'Pioneer Lift':[340,248],'Super Condor Express':[1870,609],'Day Break':[1169,300],Dreamcatcher:[1022,443],Dreamscape:[1071,345],'Quicksilver CV Side':[804,495],'Quicksilver MV Side':[645,488],'Iron Mtn. Express':[1010,682],'Flat Iron':[875,481],Timberline:[1228,745],'Silver Lining':[1528,567],'Jupiter Lift':[588,127],'King Con Lift':[499,603],'Silver Star Lift':[488,792],'Frostwood Gondola':[1474,1007],'Red Pine Gondola':[1502,738],'Skyway Gondola':[1392,1016],'Sunrise Gondola':[1452,712],'Orange Bubble Express':[1553,784],'Saddleback Express':[1608,402],'Sun Peak Express':[1756,590],'High Meadow':[1592,503],Shortcut:[1563,626],'Rip Cord':[1620,896],'Sweet Pea':[1500,592],'Crescent Lift':[288,583],'Eagle Lift':[392,741],'First Time Lift':[312,768],'PayDay Lift':[190,656],'3 Kings Lift':[337,735],'Town Lift':[117,639],'Mine Cart':[446,566],'Mule Train':[547,570],'9990 Express':[1408,254],'Tombstone Express':[1370,548],'Over and Out':[1381,745],'Peak 5':[1303,323],'Motherlode Lift':[506,365],'Silverlode Lift':[465,404],'Thaynes Lift':[501,256]}
 const statuses=['Open','Closed','OnHold','Scheduled']
@@ -83,39 +83,59 @@ function drawRoutes(){
 }
 function labelRoutes(){
  const scale=map.getZoomScale(map.getZoom(),0)/1.8
+ // Place labels in map pixels at this zoom. Panning moves the SVG as a unit.
  const used=[]
- const inside=(x,y,w,h)=>{
- const pt=map.latLngToContainerPoint(coord([x,y]))
- if(pt.x<(mobile.matches?0:375)+w/2||pt.x>innerWidth-w/2||pt.y<h/2||pt.y>innerHeight-(mobile.matches?193:54)-h/2)return false
- if(used.some(([u,v,a,b])=>Math.abs(pt.x-u)<(w+a)/2&&Math.abs(pt.y-v)<(h+b)/2))return false
- used.push([pt.x,pt.y,w,h]);return true
+ const measure=document.createElement('canvas').getContext('2d')
+ measure.font='640 12px Inter, sans-serif'
+ const size=Math.max(.68,Math.min(1,1.1*scale**.32*(60/Math.max(60,activePaths.length))**.27))
+ function reserve(x,y,w,h){
+  if(used.some(([u,v,a,b])=>Math.abs(x-u)<(w+a)/2&&Math.abs(y-v)<(h+b)/2))return false
+  used.push([x,y,w,h])
+  return true
  }
- let html=''
- function add(pos,body){
- html+='<g transform="translate('+pos.join(' ')+') scale('+1/scale+' '+1/(sy*scale)+')">'+body+'</g>'
+ let html='',leaders=''
+ function group([x,y],body){
+  return '<g transform="translate('+x+' '+y+') scale('+1/scale+' '+1/(sy*scale)+')">'+body+'</g>'
  }
  const places=[[398,34,'JUPITER PEAK'],[583,5,'JUPITER'],[1478,78,'NINETY-NINE 90'],[1997,253,'MURDOCK PEAK'],[285,904,'MOUNTAIN VILLAGE'],[1430,969,'CANYONS VILLAGE'],[82,859,'PARK CITY'],[1505,586,'RED PINE LODGE'],[1006,283,'CLOUD DINE'],[555,546,'MINERS CAMP'],[203,334,'MID MOUNTAIN']]
  for(const [i,[x,y,name]]of places.entries()){
  if(i>6&&scale<.86)continue
- if(!inside(x,y,name.length*7.6+14,29))continue
- add([x,y],'<text class="place" y="4">'+(i<4?'▲ ':'')+name+'</text>')
+ if(!reserve(x*scale,y*sy*scale,name.length*7.6+14,24))continue
+ html+=group([x,y],'<text class="place" y="4">'+(i<4?'▲ ':'')+name+'</text>')
  }
  const ranking=entry=>(entry.item===selected?100000:0)+(entry.item.groomed?5000:0)+entry.length
  for(const entry of [...activePaths].sort((a,b)=>ranking(b)-ranking(a))){
  const {item,ink,samples}=entry
- const w=item.name.length*7.2+25
- const p=samples.find(([x,y])=>inside(x,y-13/(scale*sy),w+5,30))
- if(!p)continue
- add(p,'<g class="run-name" data-i="'+activePaths.indexOf(entry)+'"><rect x="'+(-w/2)+'" y="-23" width="'+w+'" height="20" rx="6"/><circle fill="'+ink+'" cx="'+(-w/2+10)+'" cy="-13" r="3.5"/><text x="6" y="-9">'+esc(item.name)+'</text></g>')
+ const w=Math.ceil(measure.measureText(item.name).width)+28
+ const width=(w+3)*size, height=23*size
+ // Try both sides of the trail first, then expand around the nearest anchors.
+ let anchor,dx,dy
+ placement:for(let ring=0; ;ring++){
+  const offsets=[]
+  for(let k=0;k<=ring;k++){
+   const x=k*width/2,y=(ring-k)*height+13*size
+   for(const sign of k?[1,-1]:[1])offsets.push([sign*x,-y],[sign*x,y])
+  }
+  if(ring)offsets.push([ring*width/2+7,0],[-ring*width/2-7,0])
+  for(const [ox,oy] of offsets){
+   for(const p of samples){
+    if(!reserve(p[0]*scale+ox,p[1]*sy*scale+oy,width,height))continue
+    anchor=p;dx=ox;dy=oy
+    break placement
+   }
+  }
  }
- names.innerHTML=html
+ if(dx||Math.abs(dy)>14)leaders+=group(anchor,'<line x2="'+dx+'" y2="'+dy+'" stroke="'+ink+'" stroke-width="1.25" opacity=".75" pointer-events="none"/>')
+ html+=group(anchor,'<g class="run-name" transform="translate('+dx+' '+dy+') scale('+size+')" data-i="'+activePaths.indexOf(entry)+'"><rect x="'+(-w/2)+'" y="-10" width="'+w+'" height="20" rx="6"/><circle fill="'+ink+'" cx="'+(-w/2+10)+'" r="3.5"/><text x="6" y="4">'+esc(item.name)+'</text></g>')
+ }
+ names.innerHTML=leaders+html
 }
 svg.addEventListener('click',e=>{
  const el=e.target.closest('[data-i]')
  if(el){L.DomEvent.stop(e);locate(activePaths[el.dataset.i].item)}
 })
-map.on('moveend',labelRoutes)
-map.on('resize',()=>{if(!selected)reset()})
+document.fonts.ready.then(labelRoutes)
+
 map.on('popupclose',()=>{
  if(selected){selected=null;drawRoutes();renderList()}
 })
@@ -154,6 +174,7 @@ function focusLifts(){
 function renderList(){
  const list=$('list')
  if(!data)return
+ const previousScroll=list.scrollTop
  const items=data[mode].filter(matches).sort((a,b)=>statuses.indexOf(a.status)-statuses.indexOf(b.status)||a.name.localeCompare(b.name,'en',{numeric:true}))
  list.replaceChildren()
  for(const item of items){
@@ -169,6 +190,7 @@ function renderList(){
  const missing=items.length-count-areas
  $('coverage').textContent=[count+' routes',areas?areas+' area marker'+(areas===1?'':'s'):'',missing?missing+' unmapped':''].filter(Boolean).join(' / ')
  }else $('coverage').textContent=''
+ list.scrollTop=previousScroll
  if(!items.length)list.innerHTML='<div class="empty">No matching '+mode+'</div>'
 }
 function render(){
@@ -201,6 +223,7 @@ function render(){
  if(filters.trails.groom==='Not groomed')box.insertAdjacentHTML('beforeend','<small>Includes trails with no grooming reported.</small>')
  }
  renderList();markers();Trips.hint()
+ MapView.restoreDetails()
 }
 for(const k of ['lifts','trails'])$(k).onclick=()=>{
  Trips.clear(false);mode=k;show=k==='lifts';$('layers').setAttribute('aria-pressed',show);reset();panel.classList.remove('folded');$('query').value='';$('list').scrollTop=0
@@ -285,8 +308,62 @@ function reconnect(){
  loadRoutes()
  refresh()
 }
+const MapView=(()=>{
+ const key='park-city-view-v1'
+ let pending,saveTimer,leaving=false
+ function restore(){
+  let saved
+  try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+  if(saved&&Array.isArray(saved.center)&&saved.center.length===2&&saved.center.every(Number.isFinite)&&Number.isFinite(saved.zoom)){
+   mode=saved.mode==='lifts'?'lifts':'trails'
+   show=saved.show===true
+   $('layers').setAttribute('aria-pressed',show)
+   $('query').value=typeof saved.query==='string'?saved.query:''
+   for(const [tab,fields] of Object.entries(filters)){
+    for(const field of Object.keys(fields)){
+     const value=saved.filters?.[tab]?.[field]
+     const valid=field==='groom'?['Groomed','Not groomed']:field==='level'?Object.keys(difficulty):tab==='lifts'?statuses:statuses.slice(0,2)
+     if(value===''||valid.includes(value))fields[field]=value
+    }
+   }
+   if(saved.mobile===mobile.matches)panel.classList.toggle('folded',!!saved.folded)
+   map.setView(saved.center,saved.zoom,{animate:false})
+   pending=saved
+  }
+ }
+ function restoreDetails(){
+  if(!pending||!routes||!data)return
+  const saved=pending
+  pending=null
+  Trips.restore(saved.trip)
+  $('list').scrollTop=saved.scroll||0
+ }
+ function save(){
+  clearTimeout(saveTimer)
+  if(leaving)return
+  const {lat,lng}=map.getCenter()
+  const state={center:[lat,lng],zoom:map.getZoom(),mode,show,filters,query:$('query').value,
+   mobile:mobile.matches,folded:panel.classList.contains('folded'),
+   scroll:pending?.scroll??$('list').scrollTop,trip:pending?.trip??Trips.snapshot()}
+  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+ }
+ function schedule(){
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(save,120)
+ }
+ function bind(){
+  map.on('moveend zoomend',schedule)
+  for(const event of ['click','input','scroll'])document.addEventListener(event,schedule,true)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+  window.addEventListener('pagehide',()=>{save();leaving=true},true)
+  window.addEventListener('pageshow',e=>{if(e.persisted){leaving=false;restore();render()}})
+ }
+ return {restore,restoreDetails,bind}
+})()
 function startMap(){
+MapView.restore()
 render()
+MapView.bind()
 $('refresh').onclick=()=>{loadRoutes();refresh(true)}
 window.addEventListener('offline',()=>timestamp(true))
 window.addEventListener('online',reconnect)

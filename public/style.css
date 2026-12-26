@@ -118,7 +118,7 @@ input{font-size:16px}
 .trail:has(+ .hit:hover){stroke-width:7}
 #names text{text-anchor:middle;font:640 12px Inter,sans-serif;fill:#152a40}
 #names .place{font-size:11px;letter-spacing:1.25px;font-weight:790;stroke:#f7fbff;stroke-width:4px;paint-order:stroke;stroke-linejoin:round;fill:#355672;pointer-events:none}
-.run-name{cursor:pointer;filter:drop-shadow(0 1px 2px #24415930)}
+.run-name{cursor:pointer}
 .run-name rect{fill:white;stroke:#d8e4ec;stroke-width:.65}
 .run-name:hover rect{stroke:#2775df;stroke-width:1.5}
 .sample{height:0;width:20px;border-top:4px solid #2265d1;border-radius:4px}

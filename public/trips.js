@@ -55,15 +55,15 @@ const Trips=(()=>{
   home=null
   markers();renderList();hint()
  }
- function focus(item){
+ function focus(item,saved){
   if(!routes||!data)return
-  if(!goal)home={center:map.getCenter(),zoom:map.getZoom()}
+  if(!goal)home=saved?.home||{center:map.getCenter(),zoom:map.getZoom()}
   if(mobile.matches)$('panel').classList.add('folded')
   goal=item;selected=item;option=0
   group.clearLayers()
   document.body.classList.add('routing')
   panel.hidden=false
-  plan()
+  plan(!saved,saved?.path)
   renderList()
  }
  const gpsMode=()=>!origin&&Skier.enabled()
@@ -248,5 +248,25 @@ const Trips=(()=>{
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&goal)clear()})
  window.addEventListener('offline',warning)
  map.on('click',()=>{if(goal)clear()})
- return {focus,clear,refresh,hint,station,warning,locationChanged,useGPS}
+ function snapshot(){
+  return {origin,home,path:pathId(choices[option]),scroll:panel.scrollTop,
+   picker:panel.querySelector('input')?.value,
+   destination:goal&&{name:goal.name,kind:goal.difficulty?'trails':'lifts'}}
+ }
+ function restore(saved){
+  if(!saved)return
+  origin=Object.hasOwn(stations,saved.origin)?saved.origin:null
+  const dest=saved.destination
+  const item=dest&&['lifts','trails'].includes(dest.kind)&&data[dest.kind].find(t=>t.name===dest.name)
+  if(!item){hint();return}
+  if(!Number.isFinite(saved.home?.center?.lat)||!Number.isFinite(saved.home?.center?.lng)||!Number.isFinite(saved.home?.zoom))saved.home=null
+  focus(item,saved)
+  if(typeof saved.picker==='string'){
+   pickStart()
+   const input=panel.querySelector('input')
+   input.value=saved.picker;input.oninput()
+  }
+  panel.scrollTop=saved.scroll||0
+ }
+ return {focus,clear,refresh,hint,station,warning,locationChanged,useGPS,snapshot,restore}
 })()
