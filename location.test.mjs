@@ -37,7 +37,8 @@ test('off-resort fixes never select an origin and edge arrows respect screen bou
 })
 
 import vm from 'node:vm'
-function simulatedMap(phone=false){
+function simulatedMap(phone=false,store=new Map()){
+ const events={},calls=[]
  const nodes={}
  const node=id=>nodes[id]??={
   hidden:true,style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},
@@ -47,8 +48,13 @@ function simulatedMap(phone=false){
  const views=[]
  let request,error
  const context={
-  $:node,window:{isSecureContext:true,addEventListener(){}},innerWidth:phone?390:1000,innerHeight:800,
-  navigator:{geolocation:{getCurrentPosition(cb,err){request=cb;error=err}}},
+  $:node,window:{isSecureContext:true,addEventListener(k,f){events[k]=f}},innerWidth:phone?390:1000,innerHeight:800,
+  sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+  navigator:{geolocation:{
+   getCurrentPosition(cb,err){calls.push('center');request=cb;error=err},
+   watchPosition(cb,err){calls.push('watch');request=cb;error=err;return 0},
+   clearWatch(){calls.push('clear')}
+  }},
   ResizeObserver:class{observe(){}},document:{addEventListener(){}},
   setTimeout(){},clearTimeout(){},mobile:{matches:phone},coord:p=>p,
   map:{on(){},getZoom:()=>0,stop(){},project:p=>({subtract:offset=>({p,offset})}),
@@ -56,7 +62,9 @@ function simulatedMap(phone=false){
   Planner:planner,Trips:{locationChanged(){}},SkiLocation:gps,SkiCoordinates:geo,routes,startMap(){}
  }
  vm.runInNewContext(readFileSync(new URL('./public/skier.js',import.meta.url),'utf8'),context)
- return {views,nodes,tap:()=>node('gps').onclick(),deny:()=>error({code:1}),
+ const skier=vm.runInNewContext('Skier',context)
+ skier.restore()
+ return {views,nodes,events,calls,skier,tap:()=>node('gps').onclick(),deny:()=>error({code:1}),
   send:(longitude,latitude,accuracy=10,age=0)=>request({coords:{longitude,latitude,accuracy},timestamp:Date.now()-age})}
 }
 test('arrow centers in visible space and every tap obtains a new fix',()=>{
@@ -83,3 +91,32 @@ test('away, imprecise, expired or denied fixes leave the viewport untouched',()=
  assert.equal(ui.nodes.gps.disabled,false)
  assert.match(ui.nodes['gps-note'].textContent,/denied/)
 })
+for(const mode of ['center','watch']){
+ test(mode+' survives refresh with a fresh fix and stays off after stopping',()=>{
+  const store=new Map()
+  const first=simulatedMap(true,store)
+  assert.deepEqual(first.calls,[])
+  if(mode==='watch')first.skier.start()
+  else first.tap()
+  first.send(-111.508,40.6508)
+  first.events.pagehide()
+  assert.deepEqual([...store.values()],[mode])
+  const second=simulatedMap(true,store)
+  second.skier.restore()
+  assert.deepEqual(second.calls,[mode])
+  assert.equal(second.views.length,0)
+  second.send(-111.5569,40.6855)
+  assert.equal(second.views.length,1)
+  assert.notDeepEqual(second.views[0].p.p,first.views[0].p.p)
+  second.nodes.skier.onclick()
+  second.events.pagehide()
+  assert.deepEqual(simulatedMap(true,store).calls,[])
+ })
+ test(mode+' clears a revoked GPS preference',()=>{
+  const store=new Map([['park-city-gps-mode',mode]])
+  const ui=simulatedMap(false,store)
+  ui.deny()
+  assert.equal(store.size,0)
+  assert.deepEqual(ui.views,[])
+ })
+}

@@ -1,6 +1,21 @@
 const Skier=(()=>{
  const button=$('gps'),bubble=$('skier'),note=$('gps-note')
- let recenter=false,requestId=0
+ let recenter=false,requestId=0,restorePending=true
+ const preference='park-city-gps-mode'
+ function remember(mode){
+  try{
+   if(mode)sessionStorage.setItem(preference,mode)
+   else sessionStorage.removeItem(preference)
+  }catch{}
+ }
+ function restore(){
+  if(!restorePending||!routes)return
+  restorePending=false
+  let mode
+  try{mode=sessionStorage.getItem(preference)}catch{return}
+  if(mode==='watch')start()
+  else if(mode==='center')button.onclick()
+ }
  let watch=null,location=null,project,expiry,messageTimer,waiting,renewal
  const enabled=()=>watch!==null
  function say(text){
@@ -46,7 +61,7 @@ const Skier=(()=>{
  function notify(){
   bubble.hidden=!location
   if(location){
-   bubble.title=description()+(enabled()?' Tap to stop GPS updates.':'')
+   bubble.title=description()+' Tap to turn GPS off.'
    bubble.setAttribute('aria-label',bubble.title)
    position()
   }
@@ -60,6 +75,10 @@ const Skier=(()=>{
   notify()
  }
  function stop(){
+  remember(null)
+  suspend()
+ }
+ function suspend(){
   if(enabled())navigator.geolocation.clearWatch(watch)
   watch=null
   requestId++
@@ -132,6 +151,7 @@ const Skier=(()=>{
  function start(centerOnFix=true){
   if(!navigator.geolocation||!window.isSecureContext){say('GPS needs HTTPS and location access.');return}
   if(enabled())return
+  restorePending=false
   requestId++
   busy(false)
   clear()
@@ -139,6 +159,7 @@ const Skier=(()=>{
   say('Finding your location…')
   try{
    watch=navigator.geolocation.watchPosition(found,failed,{enableHighAccuracy:true,maximumAge:10000,timeout:20000})
+   remember('watch')
    button.classList.add('watching')
    Trips.locationChanged()
   }catch{stop();say('Location unavailable. Choose a starting point.')}
@@ -151,12 +172,14 @@ const Skier=(()=>{
  button.onclick=()=>{
   if(!navigator.geolocation||!window.isSecureContext){say('Location needs a secure browser with GPS access.');return}
   if(!routes){say('The map is still loading. Try again shortly.');return}
+  restorePending=false
   const id=++requestId
   busy(true)
   say('Finding your location…')
   function fail(err){
    if(id!==requestId)return
    busy(false)
+   if(err.code===1)stop()
    say(err.code===1?'Location denied. Allow location for this site in browser settings.':'Location unavailable. Try again with a clearer GPS signal.')
   }
   try{
@@ -166,12 +189,13 @@ const Skier=(()=>{
     const next=projectFix(fix)
     if(!next){say('GPS accuracy is low. Try again outdoors.');return}
     if(!next.xy){
-     if(!enabled())clear()
+     if(!enabled())stop()
      say('Outside Park City Mountain. Map unchanged.')
      return
     }
     if(enabled())found(fix)
     else{
+     remember('center')
      location=next
      clearTimeout(expiry)
      expiry=setTimeout(clear,60000)
@@ -183,15 +207,15 @@ const Skier=(()=>{
   }catch{fail({})}
  }
  bubble.onclick=()=>{
-  if(enabled()){stop();say('GPS updates off.');return}
-  button.click()
+  stop();say('GPS off.')
  }
  map.on('move zoom resize',position)
  new ResizeObserver(position).observe($('panel'))
  new ResizeObserver(position).observe($('trip'))
- window.addEventListener('pagehide',stop)
+ window.addEventListener('pagehide',()=>{restorePending=true;suspend()})
+ window.addEventListener('pageshow',e=>{if(e.persisted)restore()})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&enabled()&&!location){stop();start(false)}})
- return {enabled,start,stop,get current(){return location}}
+ return {enabled,start,stop,restore,get current(){return location}}
 })()
 
 startMap()

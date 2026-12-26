@@ -235,7 +235,7 @@ async function loadRoutes(){
   $('key').textContent='Map unavailable. Retrying…'
   routeTimer=setTimeout(loadRoutes,30000)
  }finally{loadingRoutes=false}
- if(routes)render()
+ if(routes){render();Skier.restore()}
 }
 let feedbackTimer
 async function refresh(manual=false){
