@@ -66,17 +66,45 @@ const Trips=(()=>{
   plan()
   renderList()
  }
- function plan(){
-  const start=origin||defaultOrigin(goal)
-  choices=Planner.plan(data,start,goal,filters.trails)
+ const gpsMode=()=>!origin&&Skier.enabled()
+ const startKey=()=>gpsMode()?Skier.current?.start:origin||defaultOrigin(goal)
+ let lastFixKey=''
+ function fixKey(){
+  const loc=Skier.current
+  return [Skier.enabled(),loc?.start,loc?.run?.name,!!loc?.direction,!!loc].join('|')
+ }
+ function useGPS(){
+  origin=null
+  if(goal){option=0;plan()}else render()
+ }
+ function locationChanged(){
+  if(!goal||origin||panel.querySelector('.origins')||lastFixKey===fixKey())return
+  plan(false,pathId(choices[option]))
+ }
+ const pathId=path=>path&&JSON.stringify(path.map(e=>[e.name,e.from,e.to]))
+ function plan(fit=true,preferred){
+  lastFixKey=fixKey()
+  const start=startKey()
+  choices=start?Planner.plan(data,start,goal,filters.trails):[]
+  const run=gpsMode()&&Skier.current?.run
+  if(run){
+   const item=data.trails.find(t=>t.name===run.name)
+   const first={...run,item,lift:false,to:run.exit}
+   if(item?.status!=='Open')choices=[]
+   else if(goal.difficulty&&goal.name===run.name)choices=[[first]]
+   else choices=choices.map(path=>[first,...path])
+  }
+  if(preferred)option=Math.max(0,choices.findIndex(path=>pathId(path)===preferred))
   option=Math.min(option,Math.max(0,choices.length-1))
-  present()
+  present(fit)
  }
  function refresh(){
   if(!goal)return
   const next=data[goal.difficulty?'trails':'lifts'].find(t=>t.name===goal.name)
-  if(!next)return clear()
-  goal=next;selected=next;option=0;plan()
+  if(!next)return clear(false)
+  goal=next;selected=next
+  if(panel.querySelector('.origins'))return
+  plan(false,pathId(choices[option]))
  }
  function stepHTML(e,i){
   const grade=e.lift?'':e.item.difficulty
@@ -84,15 +112,17 @@ const Trips=(()=>{
    (e.lift?chair:shape(grade))+'<span>'+esc(labelStep(e))+'</span>'+
    (e.lift?'<small>Open</small>':e.item.groomed?'<small class="confirmed">Groomed</small>':'<small>'+(e.item.groomed===false?'Not groomed':'No report')+'</small>')+'</li>'
  }
- function present(){
-  const start=origin||defaultOrigin(goal),trail=!!goal.difficulty
+ function present(fit=true){
+  const start=startKey(),trail=!!goal.difficulty
   const end=exitKey(goal),path=choices[option]
   const fallback=edges.filter(e=>!e.lift&&e.name===goal.name&&!e.part).map(e=>stations[e.from]).filter(Boolean)[0]
   const destination=esc(goal.name)+(trail?'':' base')
   const row='<div class="trip-title">'+(trail?shape(goal.difficulty):chair)+'<strong>'+destination+'</strong>'+badge(goal.status)+'<button data-action="close" aria-label="Close route">'+icons.x+'</button></div>'
-  const from='<button class="from" data-action="from">From <b>'+esc(startName(start))+'</b>'+icons['chevron-down']+'</button>'
+  const startLabel=gpsMode()?('GPS / '+(Skier.current?.run?.name||startName(start)||'Choose a start')):startName(start)
+  const from='<button class="from" data-action="from">From <b>'+esc(startLabel)+'</b>'+icons['chevron-down']+'</button>'
   let body=''
   if(goal.status!=='Open')body='<p>This '+(trail?'run':'lift')+' is '+label(goal.status).toLowerCase()+'. No route suggested.</p>'
+  else if(!start)body='<p>'+(Skier.current?.direction?'Outside the resort.':Skier.current?'GPS cannot identify a reliable starting point here.':'Waiting for GPS.')+' Tap From to choose a starting point.</p>'
   else if(!path)body='<p>No mapped open route from '+esc(startName(start))+'. '+(trail&&fallback?'Mapped access near '+esc(fallback)+'. ':'')+'Check the start or ask mountain staff.</p>'
   else if(!path.length)body='<p>This lift loads at your starting area. Follow signs for '+esc(goal.name)+'.</p>'
   else{
@@ -118,11 +148,12 @@ const Trips=(()=>{
   if(trail&&routes.areas[goal.name])body+='<small>Approximate area only</small>'
   if(!path&&goal.status==='Open'&&trail)body+=grooming(goal)
   if(!position(goal))body+='<small>Location unavailable on this map.</small>'
-  const next=end&&goal.status==='Open'&&(!trail||path)?'<button class="next" data-start="'+end+'">'+(trail?'Start at '+esc(startName(end)):'Start at top of '+esc(short(goal.name)))+' →</button>':''
-  panel.scrollTop=0
+  const next=start&&end&&goal.status==='Open'&&(!trail||path)?'<button class="next" data-start="'+end+'">'+(trail?'Start at '+esc(startName(end)):'Start at top of '+esc(short(goal.name)))+' →</button>':''
+  const previousScroll=fit?0:panel.scrollTop
   panel.innerHTML=row+from+body+next+'<small class="caution"></small>'
   warning()
-  paint(true)
+  panel.scrollTop=previousScroll
+  paint(fit)
  }
  function warning(){
   const el=panel.querySelector('.caution')
@@ -133,7 +164,7 @@ const Trips=(()=>{
  }
  function pickStart(){
   const list=Object.entries(stations).sort((a,b)=>a[1].localeCompare(b[1]))
-  const items=[['','Automatic by destination'],['village','Mountain Village'],['canyons','Canyons Village'],['town','Town Lift plaza'],['red','Red Pine Lodge'],['summit','Summit House']]
+  const items=[['gps','Use my GPS location'],['','Automatic by destination'],['village','Mountain Village'],['canyons','Canyons Village'],['town','Town Lift plaza'],['red','Red Pine Lodge'],['summit','Summit House']]
   for(const [name,[,base,top]] of Object.entries(lifts).sort()){
    items.push([top,name+' top'],[base,name+' base'])
   }
@@ -154,9 +185,10 @@ const Trips=(()=>{
   const d=btn.dataset
   if(d.action==='close')clear()
   else if(d.action==='from')pickStart()
-  else if(d.action==='back')present()
+  else if(d.action==='back')plan()
   else if('option' in d){option=+d.option;present()}
-  else if('origin'in d){origin=d.origin||null;option=0;plan()}
+  else if(d.origin==='gps'){Skier.start();if(Skier.enabled())useGPS()}
+  else if('origin'in d){origin=d.origin||null;if(!origin)Skier.stop();option=0;plan()}
   else if(d.start){origin=d.start;clear();hint()}
  }
  function hint(){
@@ -216,7 +248,5 @@ const Trips=(()=>{
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&goal)clear()})
  window.addEventListener('offline',warning)
  map.on('click',()=>{if(goal)clear()})
- return {focus,clear,refresh,hint,station,warning}
+ return {focus,clear,refresh,hint,station,warning,locationChanged,useGPS}
 })()
-
-startMap()
